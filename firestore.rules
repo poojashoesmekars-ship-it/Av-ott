@@ -1,0 +1,418 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTs(val) {
+      return val is timestamp && val <= request.time;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        ('email' in request.auth.token &&
+         'email_verified' in request.auth.token &&
+         request.auth.token.email == 'ambelaxmi7@gmail.com' &&
+         request.auth.token.email_verified == true)
+      );
+    }
+
+    // --- Validation Helpers ---
+    function isValidPlatformConfig(data) {
+      return data.brandName is string && data.brandName.size() >= 1 && data.brandName.size() <= 40 &&
+             data.tagline is string && data.tagline.size() >= 1 && data.tagline.size() <= 80 &&
+             data.premiumPriceInr is int && data.premiumPriceInr >= 1 && data.premiumPriceInr <= 10000 &&
+             data.initialOfferDays is int && data.initialOfferDays >= 1 && data.initialOfferDays <= 365 &&
+             data.trialDays is int && data.trialDays >= 0 && data.trialDays <= 90 &&
+             data.firstChargeDay is int && data.firstChargeDay >= 1 && data.firstChargeDay <= 90 &&
+             data.firstChargeCoverageDays is int && data.firstChargeCoverageDays >= 1 && data.firstChargeCoverageDays <= 365 &&
+             data.renewalCycleDays is int && data.renewalCycleDays >= 1 && data.renewalCycleDays <= 365 &&
+             data.downloadPassPriceInr is int && data.downloadPassPriceInr >= 1 && data.downloadPassPriceInr <= 1000 &&
+             data.downloadPassDurationDays is int && data.downloadPassDurationDays >= 1 && data.downloadPassDurationDays <= 365 &&
+             data.freeTierAdsEnabled is bool &&
+             isValidTs(data.updatedAt);
+    }
+
+    function isValidCatalogItem(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.type in ['MOVIE', 'SERIES', 'MUSIC'] &&
+             data.accessTier in ['FREE', 'PREMIUM'] &&
+             data.posterKey is string && data.posterKey.size() >= 1 && data.posterKey.size() <= 500 &&
+             (!('backdropKey' in data) || (data.backdropKey is string && data.backdropKey.size() <= 500)) &&
+             data.streamUrl is string && data.streamUrl.size() >= 1 && data.streamUrl.size() <= 800 &&
+             (!('subtitleLabel' in data) || (data.subtitleLabel is string && data.subtitleLabel.size() <= 60)) &&
+             (!('artistOrDirector' in data) || (data.artistOrDirector is string && data.artistOrDirector.size() <= 120)) &&
+             (!('synopsis' in data) || (data.synopsis is string && data.synopsis.size() <= 1500)) &&
+             data.durationMinutes is int && data.durationMinutes >= 0 && data.durationMinutes <= 600 &&
+             data.releaseYear is int && data.releaseYear >= 1900 && data.releaseYear <= 2100 &&
+             data.section is string && data.section.size() >= 1 && data.section.size() <= 40 &&
+             data.downloadEligible is bool &&
+             data.featured is bool &&
+             data.active is bool &&
+             isValidTs(data.createdAt) &&
+             isValidTs(data.updatedAt);
+    }
+
+    function isValidEpisode(data) {
+      return data.episodeNumber is int && data.episodeNumber >= 1 && data.episodeNumber <= 500 &&
+             data.seasonNumber is int && data.seasonNumber >= 1 && data.seasonNumber <= 50 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             (!('synopsis' in data) || (data.synopsis is string && data.synopsis.size() <= 1000)) &&
+             data.durationMinutes is int && data.durationMinutes >= 1 && data.durationMinutes <= 300 &&
+             data.streamUrl is string && data.streamUrl.size() >= 1 && data.streamUrl.size() <= 800 &&
+             isValidTs(data.createdAt) &&
+             isValidTs(data.updatedAt);
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.userId == userId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 160)) &&
+             (!('phone' in data) || (data.phone is string && data.phone.size() <= 24)) &&
+             data.phoneVerified is bool &&
+             data.preferredLanguage is string && data.preferredLanguage.size() >= 1 && data.preferredLanguage.size() <= 40 &&
+             data.preferredQuality in ['AUTO', '1080P', '720P', '480P'] &&
+             data.subtitlesEnabled is bool &&
+             (!('musicGenres' in data) || (data.musicGenres is list && data.musicGenres.size() <= 10 && (data.musicGenres.size() == 0 || data.musicGenres[0] is string))) &&
+             isValidTs(data.createdAt) &&
+             isValidTs(data.updatedAt);
+    }
+
+    function isValidEntitlement(data, userId) {
+      return data.userId == userId &&
+             data.planTier in ['FREE', 'PREMIUM_TRIAL', 'PREMIUM_ACTIVE', 'CANCELLED'] &&
+             data.autoPayAuthorized is bool &&
+             data.premiumPriceInr is int && data.premiumPriceInr == 59 &&
+             data.initialOfferDays is int && data.initialOfferDays == 60 &&
+             data.trialDays is int && data.trialDays == 7 &&
+             data.firstChargeDay is int && data.firstChargeDay == 8 &&
+             data.renewalCycleDays is int && data.renewalCycleDays == 30 &&
+             data.downloadPassActive is bool &&
+             data.downloadPassPriceInr is int && data.downloadPassPriceInr == 5 &&
+             data.downloadPassDays is int && data.downloadPassDays == 30 &&
+             (!('downloadPassExpiresAt' in data) || (data.downloadPassExpiresAt is timestamp)) &&
+             isValidTs(data.updatedAt);
+    }
+
+    function isValidWatchlistItem(data, userId) {
+      return data.userId == userId &&
+             data.catalogItemId is string && isValidId(data.catalogItemId) &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.contentType in ['MOVIE', 'SERIES', 'MUSIC'] &&
+             data.posterKey is string && data.posterKey.size() >= 1 && data.posterKey.size() <= 500 &&
+             isValidTs(data.createdAt);
+    }
+
+    function isValidPlaybackHistory(data, userId) {
+      return data.userId == userId &&
+             data.catalogItemId is string && isValidId(data.catalogItemId) &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.contentType in ['MOVIE', 'SERIES', 'MUSIC'] &&
+             data.posterKey is string && data.posterKey.size() >= 1 && data.posterKey.size() <= 500 &&
+             data.progressSeconds is int && data.progressSeconds >= 0 && data.progressSeconds <= 86400 &&
+             data.durationSeconds is int && data.durationSeconds >= 0 && data.durationSeconds <= 86400 &&
+             (!('episodeNumber' in data) || (data.episodeNumber is int && data.episodeNumber >= 1 && data.episodeNumber <= 500)) &&
+             isValidTs(data.updatedAt);
+    }
+
+    function isValidDownloadRecord(data, userId) {
+      return data.userId == userId &&
+             data.catalogItemId is string && isValidId(data.catalogItemId) &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.contentType in ['MOVIE', 'SERIES', 'MUSIC'] &&
+             data.posterKey is string && data.posterKey.size() >= 1 && data.posterKey.size() <= 500 &&
+             data.quality in ['AUTO', '1080P', '720P', '480P'] &&
+             data.status in ['QUEUED', 'AVAILABLE', 'PAUSED', 'EXPIRED'] &&
+             isValidTs(data.createdAt) &&
+             isValidTs(data.updatedAt);
+    }
+
+    function isValidPaymentRecord(data, userId) {
+      return data.userId == userId &&
+             data.orderType in ['PREMIUM_TRIAL', 'PREMIUM_RENEWAL', 'DOWNLOAD_PASS'] &&
+             data.amountInr is int && (data.amountInr == 59 || data.amountInr == 5 || data.amountInr == 0) &&
+             data.status in ['PENDING_GATEWAY', 'PAID', 'FAILED', 'CANCELLED'] &&
+             data.autoPayAuthorized is bool &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 300)) &&
+             isValidTs(data.createdAt) &&
+             isValidTs(data.updatedAt);
+    }
+
+    function isValidNotification(data, userId) {
+      return data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.body is string && data.body.size() >= 1 && data.body.size() <= 600 &&
+             data.category in ['SYSTEM', 'BILLING', 'RELEASE', 'DOWNLOAD'] &&
+             data.readFlag is bool &&
+             isValidTs(data.createdAt) &&
+             isValidTs(data.updatedAt);
+    }
+
+    function isValidSupportTicket(data) {
+      return data.userId is string && isValidId(data.userId) &&
+             data.subject is string && data.subject.size() >= 2 && data.subject.size() <= 120 &&
+             data.message is string && data.message.size() >= 5 && data.message.size() <= 1500 &&
+             data.status in ['OPEN', 'RESOLVED'] &&
+             isValidTs(data.createdAt) &&
+             isValidTs(data.updatedAt);
+    }
+
+    function isValidAdBanner(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.placement is string && data.placement.size() >= 1 && data.placement.size() <= 40 &&
+             data.sponsor is string && data.sponsor.size() >= 1 && data.sponsor.size() <= 80 &&
+             (!('targetUrl' in data) || (data.targetUrl is string && data.targetUrl.size() <= 400)) &&
+             data.active is bool &&
+             isValidTs(data.updatedAt);
+    }
+
+    // --- Admin Membership ---
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && (request.auth.uid == adminUid || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // --- Central Platform Config ---
+    match /config/{configId} {
+      allow get: if isSignedIn() && isValidId(configId);
+      allow list: if false;
+      allow create, update: if isAdmin() && isValidId(configId) &&
+                               incoming().keys().hasAll(['brandName', 'tagline', 'premiumPriceInr', 'initialOfferDays', 'trialDays', 'firstChargeDay', 'firstChargeCoverageDays', 'renewalCycleDays', 'downloadPassPriceInr', 'downloadPassDurationDays', 'freeTierAdsEnabled', 'updatedAt']) &&
+                               incoming().keys().hasOnly(['brandName', 'tagline', 'premiumPriceInr', 'initialOfferDays', 'trialDays', 'firstChargeDay', 'firstChargeCoverageDays', 'renewalCycleDays', 'downloadPassPriceInr', 'downloadPassDurationDays', 'freeTierAdsEnabled', 'updatedAt']) &&
+                               isValidPlatformConfig(incoming());
+      allow delete: if false;
+    }
+
+    // --- Shared Catalog (Movies, Web Series, Music) ---
+    match /catalog/{itemId} {
+      allow get: if isSignedIn() && isValidId(itemId) && (existing().active == true || isAdmin());
+      allow list: if isSignedIn() && (existing().active == true || isAdmin());
+      allow create: if isAdmin() && isValidId(itemId) &&
+                       incoming().keys().hasAll(['title', 'type', 'accessTier', 'posterKey', 'streamUrl', 'durationMinutes', 'releaseYear', 'section', 'downloadEligible', 'featured', 'active', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['title', 'type', 'accessTier', 'posterKey', 'backdropKey', 'streamUrl', 'subtitleLabel', 'artistOrDirector', 'synopsis', 'durationMinutes', 'releaseYear', 'section', 'downloadEligible', 'featured', 'active', 'createdAt', 'updatedAt']) &&
+                       isValidCatalogItem(incoming());
+      allow update: if isAdmin() && isValidId(itemId) &&
+                       isValidCatalogItem(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['title', 'type', 'accessTier', 'posterKey', 'backdropKey', 'streamUrl', 'subtitleLabel', 'artistOrDirector', 'synopsis', 'durationMinutes', 'releaseYear', 'section', 'downloadEligible', 'featured', 'active', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(itemId);
+
+      match /episodes/{episodeId} {
+        allow get, list: if isSignedIn();
+        allow create: if isAdmin() && isValidId(itemId) && isValidId(episodeId) &&
+                         incoming().keys().hasAll(['episodeNumber', 'seasonNumber', 'title', 'durationMinutes', 'streamUrl', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['episodeNumber', 'seasonNumber', 'title', 'synopsis', 'durationMinutes', 'streamUrl', 'createdAt', 'updatedAt']) &&
+                         isValidEpisode(incoming());
+        allow update: if isAdmin() && isValidId(itemId) && isValidId(episodeId) &&
+                         isValidEpisode(incoming()) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['episodeNumber', 'seasonNumber', 'title', 'synopsis', 'durationMinutes', 'streamUrl', 'updatedAt']);
+        allow delete: if isAdmin() && isValidId(itemId) && isValidId(episodeId);
+      }
+    }
+
+    // --- Free-tier Advertisements ---
+    match /ads/{adId} {
+      allow get: if isSignedIn() && isValidId(adId) && (existing().active == true || isAdmin());
+      allow list: if isSignedIn() && (existing().active == true || isAdmin());
+      allow create: if isAdmin() && isValidId(adId) &&
+                       incoming().keys().hasAll(['title', 'placement', 'sponsor', 'active', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['title', 'placement', 'sponsor', 'targetUrl', 'active', 'updatedAt']) &&
+                       isValidAdBanner(incoming());
+      allow update: if isAdmin() && isValidId(adId) &&
+                       isValidAdBanner(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['title', 'placement', 'sponsor', 'targetUrl', 'active', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(adId);
+    }
+
+    // --- Help & Support Tickets ---
+    match /support_tickets/{ticketId} {
+      allow get: if isSignedIn() && isValidId(ticketId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidId(ticketId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().status == 'OPEN' &&
+                       incoming().keys().hasAll(['userId', 'subject', 'message', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'subject', 'message', 'status', 'createdAt', 'updatedAt']) &&
+                       isValidSupportTicket(incoming());
+      allow update: if isAdmin() && isValidId(ticketId) &&
+                       isValidSupportTicket(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(ticketId);
+    }
+
+    // --- Users (PII isolated to owner or admin) ---
+    match /users/{userId} {
+      allow get: if (isOwner(userId) || isAdmin()) && isValidId(userId);
+      allow list: if isAdmin();
+
+      allow create: if isOwner(userId) && isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'phoneVerified', 'preferredLanguage', 'preferredQuality', 'subtitlesEnabled', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'phone', 'phoneVerified', 'preferredLanguage', 'preferredQuality', 'subtitlesEnabled', 'musicGenres', 'createdAt', 'updatedAt']) &&
+                       incoming().phoneVerified == false &&
+                       isValidUserProfile(incoming(), userId);
+
+      allow update: if (isOwner(userId) || isAdmin()) && isValidId(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         isAdmin() ||
+                         (incoming().phoneVerified == existing().phoneVerified &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'phone', 'preferredLanguage', 'preferredQuality', 'subtitlesEnabled', 'musicGenres', 'updatedAt']))
+                       );
+
+      allow delete: if isAdmin() && isValidId(userId);
+
+      // Synchronized Subscription & Download Pass Entitlement
+      match /entitlement/{entitlementId} {
+        allow get: if (isOwner(userId) || isAdmin()) && isValidId(userId) && isValidId(entitlementId);
+        allow list: if isOwner(userId) || isAdmin();
+
+        // Owner may only bootstrap default FREE entitlement (never self-grant Premium or Download Pass)
+        allow create: if isValidId(userId) && isValidId(entitlementId) && entitlementId == 'current' &&
+                         isValidEntitlement(incoming(), userId) &&
+                         incoming().keys().hasAll(['userId', 'planTier', 'autoPayAuthorized', 'premiumPriceInr', 'initialOfferDays', 'trialDays', 'firstChargeDay', 'renewalCycleDays', 'downloadPassActive', 'downloadPassPriceInr', 'downloadPassDays', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'planTier', 'autoPayAuthorized', 'premiumPriceInr', 'initialOfferDays', 'trialDays', 'firstChargeDay', 'renewalCycleDays', 'downloadPassActive', 'downloadPassPriceInr', 'downloadPassDays', 'downloadPassExpiresAt', 'updatedAt']) &&
+                         (
+                           isAdmin() ||
+                           (isOwner(userId) &&
+                            incoming().planTier == 'FREE' &&
+                            incoming().autoPayAuthorized == false &&
+                            incoming().downloadPassActive == false)
+                         );
+
+        // Zero-trust update: Owner can only cancel or toggle explicit AutoPay consent; only Admin can grant Premium/Download Pass
+        allow update: if isValidId(userId) && isValidId(entitlementId) && entitlementId == 'current' &&
+                         isValidEntitlement(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         (
+                           isAdmin() ||
+                           (isOwner(userId) &&
+                            incoming().downloadPassActive == existing().downloadPassActive &&
+                            (
+                              (incoming().diff(existing()).affectedKeys().hasOnly(['autoPayAuthorized', 'updatedAt'])) ||
+                              (incoming().planTier == 'CANCELLED' &&
+                               incoming().autoPayAuthorized == false &&
+                               incoming().diff(existing()).affectedKeys().hasOnly(['planTier', 'autoPayAuthorized', 'updatedAt']))
+                            ))
+                         );
+
+        allow delete: if isAdmin() && isValidId(userId) && isValidId(entitlementId);
+      }
+
+      // Synchronized Watchlist
+      match /watchlist/{itemId} {
+        allow get: if (isOwner(userId) || isAdmin()) && isValidId(userId) && isValidId(itemId);
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isOwner(userId) && isValidId(userId) && isValidId(itemId) &&
+                         incoming().keys().hasAll(['userId', 'catalogItemId', 'title', 'contentType', 'posterKey', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'catalogItemId', 'title', 'contentType', 'posterKey', 'createdAt']) &&
+                         isValidWatchlistItem(incoming(), userId);
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(itemId);
+      }
+
+      // Resume Playback & Watch History
+      match /history/{itemId} {
+        allow get: if (isOwner(userId) || isAdmin()) && isValidId(userId) && isValidId(itemId);
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isOwner(userId) && isValidId(userId) && isValidId(itemId) &&
+                         incoming().keys().hasAll(['userId', 'catalogItemId', 'title', 'contentType', 'posterKey', 'progressSeconds', 'durationSeconds', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'catalogItemId', 'title', 'contentType', 'posterKey', 'progressSeconds', 'durationSeconds', 'episodeNumber', 'updatedAt']) &&
+                         isValidPlaybackHistory(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(userId) && isValidId(itemId) &&
+                         isValidPlaybackHistory(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().catalogItemId == existing().catalogItemId &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'contentType', 'posterKey', 'progressSeconds', 'durationSeconds', 'episodeNumber', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(itemId);
+      }
+
+      // Offline Downloads — strictly gated behind active ₹5 Download Pass (separate from Premium)
+      match /downloads/{itemId} {
+        allow get: if (isOwner(userId) || isAdmin()) && isValidId(userId) && isValidId(itemId);
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isOwner(userId) && isValidId(userId) && isValidId(itemId) &&
+                         incoming().keys().hasAll(['userId', 'catalogItemId', 'title', 'contentType', 'posterKey', 'quality', 'status', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'catalogItemId', 'title', 'contentType', 'posterKey', 'quality', 'status', 'createdAt', 'updatedAt']) &&
+                         isValidDownloadRecord(incoming(), userId) &&
+                         exists(/databases/$(database)/documents/users/$(userId)/entitlement/current) &&
+                         get(/databases/$(database)/documents/users/$(userId)/entitlement/current).data.downloadPassActive == true;
+        allow update: if (isOwner(userId) || isAdmin()) && isValidId(userId) && isValidId(itemId) &&
+                         isValidDownloadRecord(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['quality', 'status', 'updatedAt']);
+        allow delete: if (isOwner(userId) || isAdmin()) && isValidId(userId) && isValidId(itemId);
+      }
+
+      // Payment Ledger (Owner can create PENDING_GATEWAY orders only; Admin settles status)
+      match /payments/{paymentId} {
+        allow get: if (isOwner(userId) || isAdmin()) && isValidId(userId) && isValidId(paymentId);
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isOwner(userId) && isValidId(userId) && isValidId(paymentId) &&
+                         incoming().keys().hasAll(['userId', 'orderType', 'amountInr', 'status', 'autoPayAuthorized', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'orderType', 'amountInr', 'status', 'autoPayAuthorized', 'notes', 'createdAt', 'updatedAt']) &&
+                         incoming().status == 'PENDING_GATEWAY' &&
+                         isValidPaymentRecord(incoming(), userId);
+        allow update: if isValidId(userId) && isValidId(paymentId) &&
+                         isValidPaymentRecord(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           isAdmin() ||
+                           (isOwner(userId) &&
+                            existing().status == 'PENDING_GATEWAY' &&
+                            incoming().status == 'CANCELLED' &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+                         );
+        allow delete: if false;
+      }
+
+      // Synchronized Notifications
+      match /notifications/{notifId} {
+        allow get: if (isOwner(userId) || isAdmin()) && isValidId(userId) && isValidId(notifId);
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isAdmin() && isValidId(userId) && isValidId(notifId) &&
+                         incoming().keys().hasAll(['userId', 'title', 'body', 'category', 'readFlag', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'body', 'category', 'readFlag', 'createdAt', 'updatedAt']) &&
+                         isValidNotification(incoming(), userId);
+        allow update: if (isOwner(userId) || isAdmin()) && isValidId(userId) && isValidId(notifId) &&
+                         isValidNotification(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['readFlag', 'updatedAt']);
+        allow delete: if (isOwner(userId) || isAdmin()) && isValidId(userId) && isValidId(notifId);
+      }
+    }
+  }
+}

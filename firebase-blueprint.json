@@ -1,0 +1,227 @@
+{
+  "entities": {
+    "PlatformConfig": {
+      "title": "PlatformConfig",
+      "description": "Centralized AV OTT pricing, subscription rules, and branding configuration shared by Android and Web.",
+      "type": "object",
+      "properties": {
+        "brandName": { "type": "string" },
+        "tagline": { "type": "string" },
+        "premiumPriceInr": { "type": "integer" },
+        "initialOfferDays": { "type": "integer" },
+        "trialDays": { "type": "integer" },
+        "firstChargeDay": { "type": "integer" },
+        "firstChargeCoverageDays": { "type": "integer" },
+        "renewalCycleDays": { "type": "integer" },
+        "downloadPassPriceInr": { "type": "integer" },
+        "downloadPassDurationDays": { "type": "integer" },
+        "freeTierAdsEnabled": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["brandName", "tagline", "premiumPriceInr", "initialOfferDays", "trialDays", "firstChargeDay", "firstChargeCoverageDays", "renewalCycleDays", "downloadPassPriceInr", "downloadPassDurationDays", "freeTierAdsEnabled", "updatedAt"]
+    },
+    "CatalogItem": {
+      "title": "CatalogItem",
+      "description": "Shared OTT and Music catalog title (Movie, Web Series, or Music track).",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "type": { "type": "string", "enum": ["MOVIE", "SERIES", "MUSIC"] },
+        "accessTier": { "type": "string", "enum": ["FREE", "PREMIUM"] },
+        "posterKey": { "type": "string" },
+        "backdropKey": { "type": "string" },
+        "streamUrl": { "type": "string" },
+        "subtitleLabel": { "type": "string" },
+        "artistOrDirector": { "type": "string" },
+        "synopsis": { "type": "string" },
+        "durationMinutes": { "type": "integer" },
+        "releaseYear": { "type": "integer" },
+        "section": { "type": "string" },
+        "downloadEligible": { "type": "boolean" },
+        "featured": { "type": "boolean" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["title", "type", "accessTier", "posterKey", "streamUrl", "durationMinutes", "releaseYear", "section", "downloadEligible", "featured", "active", "createdAt", "updatedAt"]
+    },
+    "Episode": {
+      "title": "Episode",
+      "description": "Episode document nested under a series catalog item.",
+      "type": "object",
+      "properties": {
+        "episodeNumber": { "type": "integer" },
+        "seasonNumber": { "type": "integer" },
+        "title": { "type": "string" },
+        "synopsis": { "type": "string" },
+        "durationMinutes": { "type": "integer" },
+        "streamUrl": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["episodeNumber", "seasonNumber", "title", "durationMinutes", "streamUrl", "createdAt", "updatedAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Per-user account profile and synchronized playback preferences (PII restricted to owner/admin).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "phone": { "type": "string" },
+        "phoneVerified": { "type": "boolean" },
+        "preferredLanguage": { "type": "string" },
+        "preferredQuality": { "type": "string", "enum": ["AUTO", "1080P", "720P", "480P"] },
+        "subtitlesEnabled": { "type": "boolean" },
+        "musicGenres": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName", "phoneVerified", "preferredLanguage", "preferredQuality", "subtitlesEnabled", "createdAt", "updatedAt"]
+    },
+    "UserEntitlement": {
+      "title": "UserEntitlement",
+      "description": "Authoritative subscription and Download Pass entitlement synchronized across Android and Website.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "planTier": { "type": "string", "enum": ["FREE", "PREMIUM_TRIAL", "PREMIUM_ACTIVE", "CANCELLED"] },
+        "autoPayAuthorized": { "type": "boolean" },
+        "premiumPriceInr": { "type": "integer" },
+        "initialOfferDays": { "type": "integer" },
+        "trialDays": { "type": "integer" },
+        "firstChargeDay": { "type": "integer" },
+        "renewalCycleDays": { "type": "integer" },
+        "downloadPassActive": { "type": "boolean" },
+        "downloadPassPriceInr": { "type": "integer" },
+        "downloadPassDays": { "type": "integer" },
+        "downloadPassExpiresAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "planTier", "autoPayAuthorized", "premiumPriceInr", "initialOfferDays", "trialDays", "firstChargeDay", "renewalCycleDays", "downloadPassActive", "downloadPassPriceInr", "downloadPassDays", "updatedAt"]
+    },
+    "WatchlistItem": {
+      "title": "WatchlistItem",
+      "description": "User-saved Movie, Series, or Music track synced across devices.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "catalogItemId": { "type": "string" },
+        "title": { "type": "string" },
+        "contentType": { "type": "string", "enum": ["MOVIE", "SERIES", "MUSIC"] },
+        "posterKey": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "catalogItemId", "title", "contentType", "posterKey", "createdAt"]
+    },
+    "PlaybackHistory": {
+      "title": "PlaybackHistory",
+      "description": "Resume playback position and watch/listen history synced across platforms.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "catalogItemId": { "type": "string" },
+        "title": { "type": "string" },
+        "contentType": { "type": "string", "enum": ["MOVIE", "SERIES", "MUSIC"] },
+        "posterKey": { "type": "string" },
+        "progressSeconds": { "type": "integer" },
+        "durationSeconds": { "type": "integer" },
+        "episodeNumber": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "catalogItemId", "title", "contentType", "posterKey", "progressSeconds", "durationSeconds", "updatedAt"]
+    },
+    "DownloadRecord": {
+      "title": "DownloadRecord",
+      "description": "Offline download entry gated behind active ₹5 Download Pass.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "catalogItemId": { "type": "string" },
+        "title": { "type": "string" },
+        "contentType": { "type": "string", "enum": ["MOVIE", "SERIES", "MUSIC"] },
+        "posterKey": { "type": "string" },
+        "quality": { "type": "string", "enum": ["AUTO", "1080P", "720P", "480P"] },
+        "status": { "type": "string", "enum": ["QUEUED", "AVAILABLE", "PAUSED", "EXPIRED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "catalogItemId", "title", "contentType", "posterKey", "quality", "status", "createdAt", "updatedAt"]
+    },
+    "PaymentRecord": {
+      "title": "PaymentRecord",
+      "description": "Subscription or Download Pass order & payment ledger record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "orderType": { "type": "string", "enum": ["PREMIUM_TRIAL", "PREMIUM_RENEWAL", "DOWNLOAD_PASS"] },
+        "amountInr": { "type": "integer" },
+        "status": { "type": "string", "enum": ["PENDING_GATEWAY", "PAID", "FAILED", "CANCELLED"] },
+        "autoPayAuthorized": { "type": "boolean" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "orderType", "amountInr", "status", "autoPayAuthorized", "createdAt", "updatedAt"]
+    },
+    "UserNotification": {
+      "title": "UserNotification",
+      "description": "Account, billing, and premiere notification synced across Android and Website.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "category": { "type": "string", "enum": ["SYSTEM", "BILLING", "RELEASE", "DOWNLOAD"] },
+        "readFlag": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "body", "category", "readFlag", "createdAt", "updatedAt"]
+    },
+    "SupportTicket": {
+      "title": "SupportTicket",
+      "description": "Customer help and support ticket.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "subject": { "type": "string" },
+        "message": { "type": "string" },
+        "status": { "type": "string", "enum": ["OPEN", "RESOLVED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "subject", "message", "status", "createdAt", "updatedAt"]
+    },
+    "AdBanner": {
+      "title": "AdBanner",
+      "description": "Admin-managed advertisement placements shown only on Free Membership.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "placement": { "type": "string" },
+        "sponsor": { "type": "string" },
+        "targetUrl": { "type": "string" },
+        "active": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "placement", "sponsor", "active", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminUid}": { "schema": { "$ref": "#/entities/UserProfile" }, "description": "Admin role membership lookup." },
+    "/config/{configId}": { "schema": { "$ref": "#/entities/PlatformConfig" }, "description": "Unified platform pricing and brand rules." },
+    "/catalog/{itemId}": { "schema": { "$ref": "#/entities/CatalogItem" }, "description": "Shared OTT and Music catalog." },
+    "/catalog/{itemId}/episodes/{episodeId}": { "schema": { "$ref": "#/entities/Episode" }, "description": "Episodes for web series titles." },
+    "/users/{userId}": { "schema": { "$ref": "#/entities/UserProfile" }, "description": "User profile and preferences." },
+    "/users/{userId}/entitlement/{entitlementId}": { "schema": { "$ref": "#/entities/UserEntitlement" }, "description": "Synchronized Premium and Download Pass entitlement." },
+    "/users/{userId}/watchlist/{itemId}": { "schema": { "$ref": "#/entities/WatchlistItem" }, "description": "Synchronized watchlist." },
+    "/users/{userId}/history/{itemId}": { "schema": { "$ref": "#/entities/PlaybackHistory" }, "description": "Resume playback and history." },
+    "/users/{userId}/downloads/{itemId}": { "schema": { "$ref": "#/entities/DownloadRecord" }, "description": "Offline download queue requiring active Download Pass." },
+    "/users/{userId}/payments/{paymentId}": { "schema": { "$ref": "#/entities/PaymentRecord" }, "description": "Subscription and pass payment ledger." },
+    "/users/{userId}/notifications/{notifId}": { "schema": { "$ref": "#/entities/UserNotification" }, "description": "Synchronized user notifications." },
+    "/support_tickets/{ticketId}": { "schema": { "$ref": "#/entities/SupportTicket" }, "description": "Help and support requests." },
+    "/ads/{adId}": { "schema": { "$ref": "#/entities/AdBanner" }, "description": "Free-tier advertisement placements." }
+  }
+}

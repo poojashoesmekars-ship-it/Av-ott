@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="obsidian_black">#FF050706</color>
+    <color name="dark_surface">#FF0B110E</color>
+    <color name="deep_emerald">#FF064E3B</color>
+    <color name="emerald_glow">#FF10B981</color>
+    <color name="champagne_gold">#FFD4AF37</color>
+    <color name="gold_light">#FFF3E5AB</color>
+    <color name="soft_white">#FFF4F4F5</color>
+</resources>

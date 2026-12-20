@@ -1,0 +1,6 @@
+{
+  "name": "AV OTT",
+  "description": "Your World of Entertainment — Unified OTT and Music Streaming platform with cinematic obsidian, emerald, and gold design, Google Sign-In, Firestore sync, subscriptions, watchlist, streaming players, and admin console.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
